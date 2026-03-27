@@ -1,0 +1,324 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>DriveDash Pro | Smart Parking Terminal</title>
+    <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700&family=Inter:wght@300;500;700&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg-color: #0f172a;
+            --card-bg: #1e293b;
+            --accent-neon: #38bdf8;
+            --text-main: #f8fafc;
+            --text-dim: #94a3b8;
+            --slot-free: #10b981;
+            --slot-busy: #ef4444;
+            --slot-booked: #f59e0b;
+            --glass: rgba(30, 41, 59, 0.7);
+        }
+
+        [data-theme="light"] {
+            --bg-color: #f1f5f9;
+            --card-bg: #ffffff;
+            --accent-neon: #0284c7;
+            --text-main: #0f172a;
+            --text-dim: #64748b;
+            --glass: rgba(255, 255, 255, 0.8);
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; font-family: 'Inter', sans-serif; }
+        body { 
+            background-color: var(--bg-color); 
+            color: var(--text-main); 
+            transition: all 0.3s ease; 
+            padding: 20px;
+            min-height: 100vh;
+        }
+
+        /* --- UI Layout --- */
+        .dashboard {
+            max-width: 1200px;
+            margin: 0 auto;
+            display: grid;
+            grid-template-columns: 1fr 380px;
+            gap: 25px;
+        }
+
+        header {
+            grid-column: 1 / -1;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 20px;
+            background: var(--card-bg);
+            border-radius: 15px;
+            margin-bottom: 10px;
+            border: 1px solid rgba(56, 189, 248, 0.2);
+        }
+
+        .logo { font-family: 'Orbitron'; color: var(--accent-neon); font-size: 1.8rem; letter-spacing: 2px; }
+
+        /* --- Parking Grid --- */
+        .parking-container {
+            background: var(--card-bg);
+            padding: 30px;
+            border-radius: 20px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.3);
+        }
+
+        .grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(130px, 1fr));
+            gap: 20px;
+        }
+
+        .slot {
+            height: 160px;
+            background: rgba(0,0,0,0.1);
+            border: 2px solid var(--text-dim);
+            border-radius: 12px;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            cursor: pointer;
+            transition: 0.3s;
+            position: relative;
+        }
+
+        .slot:hover { transform: translateY(-5px); border-color: var(--accent-neon); box-shadow: 0 0 15px var(--accent-neon); }
+        .slot.available { border-color: var(--slot-free); }
+        .slot.occupied { border-color: var(--slot-busy); cursor: not-allowed; }
+        .slot.booked { border-color: var(--slot-booked); background: rgba(245, 158, 11, 0.05); }
+
+        .car-img { font-size: 3rem; transition: 0.5s cubic-bezier(0.175, 0.885, 0.32, 1.275); }
+        .available .car-img { opacity: 0.1; filter: grayscale(1); transform: scale(0.8); }
+
+        /* --- Review Section --- */
+        .sidebar { display: flex; flex-direction: column; gap: 20px; }
+        .panel { background: var(--card-bg); padding: 25px; border-radius: 20px; border: 1px solid rgba(255,255,255,0.05); }
+        
+        .stars { color: #ffd700; font-size: 1.5rem; margin: 10px 0; cursor: pointer; }
+        .review-box { 
+            width: 100%; padding: 12px; border-radius: 10px; border: 1px solid var(--text-dim);
+            background: rgba(0,0,0,0.2); color: white; margin-bottom: 10px; resize: none;
+        }
+
+        .btn {
+            width: 100%; padding: 12px; border-radius: 8px; border: none;
+            font-weight: bold; cursor: pointer; transition: 0.2s; text-transform: uppercase;
+        }
+        .btn-main { background: var(--accent-neon); color: #000; }
+        .btn-danger { background: var(--slot-busy); color: white; margin-top: 10px; }
+
+        /* --- Modal --- */
+        .modal-bg {
+            position: fixed; top:0; left:0; width:100%; height:100%;
+            background: rgba(0,0,0,0.8); backdrop-filter: blur(5px);
+            display: none; align-items: center; justify-content: center; z-index: 1000;
+        }
+        .modal {
+            background: var(--card-bg); padding: 40px; border-radius: 20px;
+            width: 400px; border: 1px solid var(--accent-neon); text-align: center;
+        }
+
+        /* --- Utils --- */
+        .status-badge { font-size: 0.7rem; font-weight: 800; padding: 3px 8px; border-radius: 5px; margin-top: 10px; }
+        .available .status-badge { background: var(--slot-free); color: white; }
+        .occupied .status-badge { background: var(--slot-busy); color: white; }
+        .booked .status-badge { background: var(--slot-booked); color: white; }
+
+        @media (max-width: 900px) { .dashboard { grid-template-columns: 1fr; } }
+    </style>
+</head>
+<body data-theme="dark">
+
+    <div class="dashboard">
+        <header>
+            <div class="logo">DRIVE DASH </div>
+            <div style="display:flex; gap: 15px; align-items: center;">
+                <span id="live-indicator" style="color: var(--slot-free); font-weight: bold;">● SYSTEM LIVE</span>
+                <button class="btn" style="width: auto; padding: 8px 15px;" onclick="toggleTheme()">🌓</button>
+            </div>
+        </header>
+
+        <main class="parking-container">
+            <div style="margin-bottom: 20px; display: flex; justify-content: space-between;">
+                <h2 style="font-family: 'Orbitron'; font-size: 1.2rem;">Parking Floor A</h2>
+                <div style="font-size: 0.9rem; color: var(--text-dim)">
+                    Free: <span id="count-free">0</span> | Booked: <span id="count-booked">0</span>
+                </div>
+            </div>
+            <div class="grid" id="parking-grid">
+                </div>
+        </main>
+
+        <aside class="sidebar">
+            <div class="panel">
+                <h3 style="font-family: 'Orbitron'; margin-bottom: 15px;">Rate Experience</h3>
+                <div class="stars" id="rating-stars">
+                    <span onclick="setRating(1)">☆</span><span onclick="setRating(2)">☆</span><span onclick="setRating(3)">☆</span><span onclick="setRating(4)">☆</span><span onclick="setRating(5)">☆</span>
+                </div>
+                <textarea class="review-box" id="review-text" rows="3" placeholder="Leave a comment..."></textarea>
+                <button class="btn btn-main" onclick="saveReview()">Submit Review</button>
+            </div>
+
+            <div class="panel" style="flex-grow: 1; overflow-y: auto; max-height: 400px;">
+                <h3 style="font-family: 'Orbitron'; margin-bottom: 15px; font-size: 0.9rem;">Recent Activity</h3>
+                <div id="review-list"></div>
+            </div>
+        </aside>
+    </div>
+
+    <div class="modal-bg" id="booking-modal">
+        <div class="modal">
+            <h2 id="modal-title" style="margin-bottom: 20px; font-family: 'Orbitron';">Book Slot</h2>
+            <div id="modal-body">
+                <input type="text" id="driver-name" class="review-box" placeholder="Enter Full Name">
+                <button class="btn btn-main" onclick="executeBooking()">Confirm Reservation</button>
+            </div>
+            <div id="cancel-body" style="display:none">
+                <p id="booked-info" style="margin-bottom: 20px;"></p>
+                <button class="btn btn-danger" onclick="executeCancel()">Cancel Booking</button>
+            </div>
+            <button class="btn" style="background:none; color: var(--text-dim);" onclick="closeModal()">Back</button>
+        </div>
+    </div>
+
+    <script>
+        // --- Backend Data Simulation ---
+        let slots = JSON.parse(localStorage.getItem('parking_slots')) || Array.from({length: 12}, (_, i) => ({
+            id: 101 + i,
+            status: 'available',
+            bookedBy: null
+        }));
+
+        let reviews = JSON.parse(localStorage.getItem('parking_reviews')) || [];
+        let currentSlotIndex = null;
+        let selectedRating = 0;
+
+        function saveToDB() {
+            localStorage.setItem('parking_slots', JSON.stringify(slots));
+            localStorage.setItem('parking_reviews', JSON.stringify(reviews));
+        }
+
+        // --- Core UI Logic ---
+        function render() {
+            const grid = document.getElementById('parking-grid');
+            grid.innerHTML = '';
+            
+            slots.forEach((slot, index) => {
+                const el = document.createElement('div');
+                el.className = `slot ${slot.status}`;
+                el.onclick = () => openModal(index);
+                
+                el.innerHTML = `
+                    <div class="car-img">${slot.status === 'available' ? '🏁' : '🚗'}</div>
+                    <div style="font-weight: bold; margin-top: 10px;">P-${slot.id}</div>
+                    <div class="status-badge">${slot.status.toUpperCase()}</div>
+                    ${slot.bookedBy ? `<div style="font-size:0.6rem; color:var(--slot-booked); margin-top:5px;">${slot.bookedBy}</div>` : ''}
+                `;
+                grid.appendChild(el);
+            });
+
+            document.getElementById('count-free').innerText = slots.filter(s => s.status === 'available').length;
+            document.getElementById('count-booked').innerText = slots.filter(s => s.status === 'booked').length;
+            renderReviews();
+        }
+
+        // --- Modal & Actions ---
+        function openModal(index) {
+            if(slots[index].status === 'occupied') return;
+            currentSlotIndex = index;
+            const slot = slots[index];
+            
+            document.getElementById('booking-modal').style.display = 'flex';
+            document.getElementById('modal-title').innerText = `Slot P-${slot.id}`;
+
+            if(slot.status === 'booked') {
+                document.getElementById('modal-body').style.display = 'none';
+                document.getElementById('cancel-body').style.display = 'block';
+                document.getElementById('booked-info').innerText = `Reserved by: ${slot.bookedBy}`;
+            } else {
+                document.getElementById('modal-body').style.display = 'block';
+                document.getElementById('cancel-body').style.display = 'none';
+            }
+        }
+
+        function closeModal() {
+            document.getElementById('booking-modal').style.display = 'none';
+            document.getElementById('driver-name').value = '';
+        }
+
+        function executeBooking() {
+            const name = document.getElementById('driver-name').value;
+            if(!name) return alert("Please enter your name");
+            
+            slots[currentSlotIndex].status = 'booked';
+            slots[currentSlotIndex].bookedBy = name;
+            saveToDB();
+            render();
+            closeModal();
+        }
+
+        function executeCancel() {
+            slots[currentSlotIndex].status = 'available';
+            slots[currentSlotIndex].bookedBy = null;
+            saveToDB();
+            render();
+            closeModal();
+        }
+
+        // --- Rating System ---
+        function setRating(n) {
+            selectedRating = n;
+            const stars = document.getElementById('rating-stars').children;
+            for(let i=0; i<5; i++) stars[i].innerText = i < n ? '★' : '☆';
+        }
+
+        function saveReview() {
+            const text = document.getElementById('review-text').value;
+            if(!text || selectedRating === 0) return alert("Please select stars and write a comment");
+            
+            reviews.unshift({ stars: selectedRating, text, date: new Date().toLocaleTimeString() });
+            saveToDB();
+            renderReviews();
+            
+            // Reset fields
+            document.getElementById('review-text').value = '';
+            setRating(0);
+        }
+
+        function renderReviews() {
+            const list = document.getElementById('review-list');
+            list.innerHTML = reviews.map(r => `
+                <div style="padding: 10px 0; border-bottom: 1px solid rgba(255,255,255,0.1); font-size: 0.85rem;">
+                    <div style="color:#ffd700">${'★'.repeat(r.stars)}${'☆'.repeat(5-r.stars)}</div>
+                    <p style="margin: 5px 0;">${r.text}</p>
+                    <small style="color:var(--text-dim)">${r.date}</small>
+                </div>
+            `).join('');
+        }
+
+        function toggleTheme() {
+            const b = document.body;
+            b.dataset.theme = b.dataset.theme === 'light' ? 'dark' : 'light';
+        }
+
+        // --- Live Simulation (Hardware Sensor Mock) ---
+        setInterval(() => {
+            // 20% chance a random available slot becomes occupied by a car
+            const freeOnes = slots.filter(s => s.status === 'available');
+            if(freeOnes.length > 0 && Math.random() < 0.2) {
+                const target = freeOnes[Math.floor(Math.random() * freeOnes.length)];
+                target.status = 'occupied';
+                render();
+            }
+        }, 10000);
+
+        // Initial Boot
+        render();
+    </script>
+</body>
+</html>
